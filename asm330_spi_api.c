@@ -46,10 +46,17 @@ void asm330_spi_init(void)
 
     CSCTL0_H = CSKEY_H; // Unlock Clock System registers
 
-    //Select DCO as the clock source for SMCLK with no frequency divider
-    CSCTL2 &= ~(SELS_7);
-    CSCTL2 |= (SELM__DCOCLK << 4);
-    CSCTL3 = CSCTL3 & ~(DIVS0 + DIVS1 + DIVS2) | (DIVM__1 << 4);
+    // Reset SELS bits of CTL2 (bits 4-6)
+    CSCTL2 &= ~(SELS);
+
+    // Select DCO as the clock source for SMCLK (writes 0x3 to SELS bits of CTL2)
+    CSCTL2 |= SELS_3;
+
+    // Reset DIVS bits of CTL3 (bits 4-6)
+    CSCTL3 &= ~(DIVS);
+
+    // Select no frequency divider (writes 0x0 to DIVS bits of CTL3 - divides the frequency of the SMCLK clock source by 1)
+    CSCTL3 |= DIVS_0;
 
     CSCTL0_H = 0;   // Lock Clock System registers
 
