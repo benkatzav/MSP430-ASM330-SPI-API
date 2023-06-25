@@ -85,6 +85,9 @@ void asm330_spi_init(void)
     UCA1BRW = 0x2;
 
     UCA1CTLW0 &= ~UCSWRST;  // **Initialize USCI state machine**
+
+    // necessary delay for the eUSCI module to initialize and stabilize
+    __delay_cycles(100);
 }
 
 /* Powers up the asm330 device using the following sequence:
