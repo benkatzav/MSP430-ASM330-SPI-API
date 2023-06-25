@@ -13,11 +13,16 @@ int main(void)
     // previously configured port settings
     PM5CTL0 &= ~LOCKLPM5;
 
+    // insuring asm330 power is off before configuring ports and initializing SPI master
+    asm330_spi_power_down();
+
     asm330_configure_vdd_and_int1_gpios_to_output();
 
     asm330_spi_init();
 
     asm330_spi_power_up();
+
+    // delay for 35ms (asm330 turn on time - initiate and obtain stable sensitivity)
     __delay_cycles(35000);
 
     asm330_spi_disable_i2c();
