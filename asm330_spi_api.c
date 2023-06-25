@@ -7,10 +7,10 @@
 #define SLAVE_CS_DIR    P2DIR
 #define SLAVE_CS_PIN    BIT3
 
-#define SLAVE_RST_OUT   P8OUT
-#define LSM_RST_DIR     P8DIR
-#define LSM_Vdd_IO_EN_R BIT0
-#define LSM_Vdd_EN_R    BIT1
+#define LSM_VOLTAGES_OUT    P8OUT
+#define LSM_VOLTAGES_PORT   P8DIR
+#define LSM_Vdd_IO_EN_R     BIT0
+#define LSM_Vdd_EN_R        BIT1
 
 #define ASM_INT1_OUT   P6OUT
 #define ASM_INT1_DIR   P6DIR
@@ -26,8 +26,7 @@
 void asm330_configure_vdd_and_int1_gpios_to_output(void)
 {
     ASM_INT1_DIR |= ASM_INT1_PIN;
-    LSM_RST_DIR |= LSM_Vdd_IO_EN_R;
-    LSM_RST_DIR |= LSM_Vdd_EN_R;
+    LSM_VOLTAGES_PORT |= (LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
 }
 
 /* Configures the relevant SPI pins connected to the asm330 device and initializes
@@ -108,7 +107,7 @@ void asm330_spi_power_up(void)
    ASM_INT1_OUT &= ~ASM_INT1_PIN;
 
    // Set VDD and VDD_IO pins to 1
-   SLAVE_RST_OUT |= (LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
+   LSM_VOLTAGES_OUT |= (LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
 }
 
 /* Disables the i2c interface of the asm330 device according to the application note
@@ -129,7 +128,7 @@ void asm330_spi_disable_i2c(void)
 void asm330_spi_power_down(void)
 {
     // Set VDD and VDD_IO pins to 0
-    SLAVE_RST_OUT &= ~(LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
+    LSM_VOLTAGES_OUT &= ~(LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
 }
 
 // Writes data to a register of the ASM330 device through the SPI interface.
