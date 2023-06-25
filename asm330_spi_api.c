@@ -40,10 +40,6 @@ void asm330_configure_vdd_and_int1_gpios_to_output(void)
  */
 void asm330_spi_init(void)
 {
-    // Configure one FRAM waitstate as required by the device datasheet for MCLK
-    // operation beyond 8MHz _before_ configuring the clock system.
-    FRCTL0 = FRCTLPW | NWAITS_1;
-
     CSCTL0_H = CSKEY_H; // Unlock Clock System registers
 
     // Reset SELS bits of CTL2 (bits 4-6)
@@ -64,22 +60,15 @@ void asm330_spi_init(void)
     P2SEL0 &= ~(BIT5 | BIT6 | BIT4); // USCI_A1 SCLK, MOSI, MISO
     P2SEL1 |= (BIT5 | BIT6 | BIT4);
 
-    SLAVE_CS_DIR |= SLAVE_CS_PIN;
     SLAVE_CS_OUT |= SLAVE_CS_PIN;
+    SLAVE_CS_DIR |= SLAVE_CS_PIN;
 
-    //Clock Polarity: The inactive state is high
-    //MSB First, 8-bit, Master, 4-pin mode active low, Synchronous
     UCA1CTLW0 = UCSWRST;    // **Put state machine in reset**
-
-    //Reset UCA1CTLW0 values
-    UCA1CTLW0 &= ~(UCCKPH + UCCKPL + UC7BIT + UCMSB + UCMST + UCMODE_3 + UCSYNC);
-
-    //Reset OFS_UCAxCTLW0 values
-    UCA1CTLW0 &= ~(UCSSEL_3);
 
     /*
      * Configure as SPI master mode.
      * UCCKPL_1 = Clock Polarity inactivity high
+     * UCCKPH_0 = Data is changed on the first UCLK edge and captured on the following edge
      * UCMSB = MSB First
      * UCSYNC = Synchronous mode
      * UCMST = Master mode
@@ -87,12 +76,11 @@ void asm330_spi_init(void)
      * UCSSEL__SMCLK = Select clock source SMCLK
      * UCSTEM = set 4-pin functionality - STE pin generate the enable signal for a 4-wire slave
      */
-    UCA1CTLW0 |= UCCKPL_1 | UCMSB | UCSYNC | UCMST | UCMODE_2 | UCSSEL__SMCLK | UCSTEM;
-
-    UCA1CTLW0 &= ~UCCKPH_1; // Data changed on first UCLK edge and captured on next
+    UCA1CTLW0 |= UCCKPL_1 | UCCKPH_0 | UCMSB | UCSYNC | UCMST | UCMODE_2 | UCSSEL__SMCLK | UCSTEM;
 
     // Bit clock prescaler setting
-    // divided by 2 as we assume the clock is set to max speed (16MHz) and ASM330 maximum SPI clock frequency is 10Mhz
+    // divided by 2 as MSP430 clock frequency may be set higher than ASM330 maximum SPI clock frequency which is 10Mhz (MSP430 highest frequency is 16Mhz)
+    // This way we insure that the functions would work properly on all common clock rates of the MSP430 cpu from 1 MHz to 16 MHz inclusive
     UCA1BRW = 0x2;
 
     UCA1CTLW0 &= ~UCSWRST;  // **Initialize USCI state machine**
@@ -112,13 +100,11 @@ void asm330_spi_init(void)
  */
 void asm330_spi_power_up(void)
 {
+   // Reset ASM INT1 pin
    ASM_INT1_OUT &= ~ASM_INT1_PIN;
 
-   SLAVE_RST_OUT |= LSM_Vdd_IO_EN_R;
-
-   __delay_cycles(1);
-
-   SLAVE_RST_OUT |= LSM_Vdd_EN_R;
+   // Set VDD and VDD_IO pins to 1
+   SLAVE_RST_OUT |= (LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
 }
 
 /* Disables the i2c interface of the asm330 device according to the application note
@@ -138,8 +124,8 @@ void asm330_spi_disable_i2c(void)
 // Powers down the asm330 device by turning off the two power lines simultaneously.
 void asm330_spi_power_down(void)
 {
-    SLAVE_RST_OUT &= ~LSM_Vdd_IO_EN_R;
-    SLAVE_RST_OUT &= ~LSM_Vdd_EN_R;
+    // Set VDD and VDD_IO pins to 0
+    SLAVE_RST_OUT &= ~(LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
 }
 
 // Writes data to a register of the ASM330 device through the SPI interface.
@@ -154,7 +140,11 @@ void asm330_spi_write_register(uint8_t reg_address, uint8_t data)
     while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
     UCA1TXBUF = data;
 
-    __delay_cycles(100);
+    // wait until all bits are transmitted.
+    while (!(UCA1IFG & UCRXIFG));
+
+    // wait an additional cpu cycle to satisfy ASM330 CS hold time requirement (20 ns).
+    __delay_cycles(1);
 
     // CS <-- 1
     SLAVE_CS_OUT |= SLAVE_CS_PIN;
@@ -183,6 +173,9 @@ uint8_t asm330_spi_read_register(uint8_t reg_address)
     // Read received data
     while (!(UCA1IFG & UCRXIFG));              // USCI_A1 RX buffer ready?
     RXData = UCA1RXBUF;
+
+    // wait an additional cpu cycle to satisfy ASM330 CS hold time requirement (20 ns).
+    __delay_cycles(1);
 
     // CS <-- 1
     SLAVE_CS_OUT |= SLAVE_CS_PIN;
