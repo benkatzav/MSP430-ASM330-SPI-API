@@ -38,30 +38,11 @@ void asm330_configure_vdd_and_int1_gpios_to_output(void)
 //   P2.6 (MSP_IMU_SPI_SOMI)
 void asm330_spi_init(void)
 {
-    uint16_t tempCSCTL3 = 0;
-
     // Configure one FRAM waitstate as required by the device datasheet for MCLK
     // operation beyond 8MHz _before_ configuring the clock system.
     FRCTL0 = FRCTLPW | NWAITS_1;
 
     CSCTL0_H = CSKEY_H;                     // Unlock Clock System registers
-
-    //Store CSCTL3 settings to recover later
-    tempCSCTL3 = CSCTL3;
-
-    //Keep overshoot transient within specification by setting clk
-    //sources to divide by 4
-    //Clear the DIVS & DIVM masks (~0x77) and set both fields to 4 divider
-    CSCTL3 = CSCTL3 & (~(0x77)) | DIVS1 | DIVM1;
-
-    // Set DCO frequency to max DCO setting
-    CSCTL1 = DCOFSEL_0 + DCOFSEL_4;
-
-    // Delay by ~10us to let DCO settle
-    __delay_cycles(40);
-
-    //Set all dividers
-    CSCTL3 = tempCSCTL3;
 
     //Select DCO as the clock source for SMCLK with no frequency divider
     CSCTL2 &= ~(SELS_7);
