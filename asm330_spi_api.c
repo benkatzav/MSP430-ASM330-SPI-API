@@ -56,14 +56,15 @@ void asm330_spi_init(void)
 
     CSCTL0_H = 0;   // Lock Clock System registers
 
-    //Configure SPI pins
+    UCA1CTLW0 = UCSWRST;    // **Put state machine in reset**
+
+    // Configure SPI ports
     P2SEL0 &= ~(BIT5 | BIT6 | BIT4); // USCI_A1 SCLK, MOSI, MISO
     P2SEL1 |= (BIT5 | BIT6 | BIT4);
 
+    // Configure CS pin
     SLAVE_CS_OUT |= SLAVE_CS_PIN;
     SLAVE_CS_DIR |= SLAVE_CS_PIN;
-
-    UCA1CTLW0 = UCSWRST;    // **Put state machine in reset**
 
     /*
      * Configure as SPI master mode.
