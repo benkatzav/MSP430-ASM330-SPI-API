@@ -8,20 +8,21 @@
 #define SLAVE_CS_PIN    BIT3
 
 #define SLAVE_RST_OUT   P8OUT
-#define LSM_RST_DIR   P8DIR
+#define LSM_RST_DIR     P8DIR
 #define LSM_Vdd_IO_EN_R BIT0
 #define LSM_Vdd_EN_R    BIT1
 
 #define ASM_INT1_OUT   P6OUT
 #define ASM_INT1_DIR   P6DIR
-#define ASM_INT1_PIN    BIT5
+#define ASM_INT1_PIN   BIT5
 
 #define DUMMY   0xFF
 
-// Configures the following MSP430 GPIO pins to outputs:
-//   P8.0 (LSM_Vdd_IO_EN_R)
-//   P8.1 (LSM_Vdd_EN_R)
-//   P6.5 (MSP_INT1_A_G)
+/* Configures the following MSP430 GPIO pins to outputs:
+ *  P8.0 (LSM_Vdd_IO_EN_R)
+ *  P8.1 (LSM_Vdd_EN_R)
+ *  P6.5 (MSP_INT1_A_G)
+ */
 void asm330_configure_vdd_and_int1_gpios_to_output(void)
 {
     ASM_INT1_DIR |= ASM_INT1_PIN;
@@ -29,78 +30,94 @@ void asm330_configure_vdd_and_int1_gpios_to_output(void)
     LSM_RST_DIR |= LSM_Vdd_EN_R;
 }
 
-// Configures the relevant SPI pins connected to the asm330 device and initializes
-// eUSCI A1 registers for operation with the asm330 device.
-// The MSP430 pins that will be configured are:
-//   P2.3 (MSP_IMU_SPI_STE)
-//   P2.4 (MSP_IMU_SPI_CLK)
-//   P2.5 (MSP_IMU_SPI_SIMO)
-//   P2.6 (MSP_IMU_SPI_SOMI)
+/* Configures the relevant SPI pins connected to the asm330 device and initializes
+ * eUSCI A1 registers for operation with the asm330 device.
+ * The MSP430 pins that will be configured are:
+ * P2.3 (MSP_IMU_SPI_STE)
+ * P2.4 (MSP_IMU_SPI_CLK)
+ * P2.5 (MSP_IMU_SPI_SIMO)
+ * P2.6 (MSP_IMU_SPI_SOMI)
+ */
 void asm330_spi_init(void)
 {
     // Configure one FRAM waitstate as required by the device datasheet for MCLK
     // operation beyond 8MHz _before_ configuring the clock system.
     FRCTL0 = FRCTLPW | NWAITS_1;
 
-    CSCTL0_H = CSKEY_H;                     // Unlock Clock System registers
+    CSCTL0_H = CSKEY_H; // Unlock Clock System registers
 
     //Select DCO as the clock source for SMCLK with no frequency divider
     CSCTL2 &= ~(SELS_7);
     CSCTL2 |= (SELM__DCOCLK << 4);
     CSCTL3 = CSCTL3 & ~(DIVS0 + DIVS1 + DIVS2) | (DIVM__1 << 4);
 
-    CSCTL0_H = 0;                           // Lock Clock System registers
+    CSCTL0_H = 0;   // Lock Clock System registers
 
     //Configure SPI pins
-    SLAVE_CS_DIR |= SLAVE_CS_PIN;
-    SLAVE_CS_OUT |= SLAVE_CS_PIN;
-
     P2SEL0 &= ~(BIT5 | BIT6 | BIT4); // USCI_A1 SCLK, MOSI, MISO
     P2SEL1 |= (BIT5 | BIT6 | BIT4);
 
+    SLAVE_CS_DIR |= SLAVE_CS_PIN;
+    SLAVE_CS_OUT |= SLAVE_CS_PIN;
+
     //Clock Polarity: The inactive state is high
     //MSB First, 8-bit, Master, 4-pin mode active low, Synchronous
-    UCA1CTLW0 = UCSWRST;                       // **Put state machine in reset**
+    UCA1CTLW0 = UCSWRST;    // **Put state machine in reset**
 
+    //Reset UCA1CTLW0 values
     UCA1CTLW0 &= ~(UCCKPH + UCCKPL + UC7BIT + UCMSB + UCMST + UCMODE_3 + UCSYNC);
 
     //Reset OFS_UCAxCTLW0 values
     UCA1CTLW0 &= ~(UCSSEL_3);
 
+    /*
+     * Configure as SPI master mode.
+     * UCCKPL_1 = Clock Polarity inactivity high
+     * UCMSB = MSB First
+     * UCSYNC = Synchronous mode
+     * UCMST = Master mode
+     * UCMODE_2 = 4-pin SPI, STE Active Low
+     * UCSSEL__SMCLK = Select clock source SMCLK
+     * UCSTEM = set 4-pin functionality - STE pin generate the enable signal for a 4-wire slave
+     */
+    UCA1CTLW0 |= UCCKPL_1 | UCMSB | UCSYNC | UCMST | UCMODE_2 | UCSSEL__SMCLK | UCSTEM;
 
-    UCA1CTLW0 |= UCCKPL_1 | UCMSB | UCSYNC
-                | UCMST | UCMODE_2 | UCSSEL__SMCLK | UCSTEM;      // 3-pin, 8-bit SPI Slave
-    UCA1CTLW0 &= ~UCCKPH_1;
-    UCA1BRW = 0x8;
+    UCA1CTLW0 &= ~UCCKPH_1; // Data changed on first UCLK edge and captured on next
 
-    UCA1CTLW0 &= ~UCSWRST;                     // **Initialize USCI state machine**
+    // Bit clock prescaler setting
+    // divided by 2 as we assume the clock is set to max speed (16MHz) and ASM330 maximum SPI clock frequency is 10Mhz
+    UCA1BRW = 0x2;
+
+    UCA1CTLW0 &= ~UCSWRST;  // **Initialize USCI state machine**
 }
 
-// Powers up the asm330 device using the following sequence:
-// 1. Set ASM INT1 pin to 0 (MSP430 P6-5).
-// 2. Turn on the following two power lines simultaneously: VDD, VDD_IO.
-// This function shall be called only after both asm330_spi_init and
-// asm330_configure_vdd_and_int1_gpios_to_output have been invoked.
-// Important note:
-// After calling this function, the user must wait until the device powers-up
-// and then must also call the asm330_spi_disable_i2c function.
-// For more information, refer to table 4 in ASM330LHH data sheet Rev 4 from May 2020 [1]
-// (device turn-on time and application hints, pages 17 and 38).
-// [1] http://romcs70:7001/RafaelApp/temp/usr3/MasterIC/IC/SGST/SGST-S-A0010523952/SGST-S-A0010523952-1.pdf
+/* Powers up the asm330 device using the following sequence:
+ * 1. Set ASM INT1 pin to 0 (MSP430 P6-5).
+ * 2. Turn on the following two power lines simultaneously: VDD, VDD_IO.
+ * This function shall be called only after both asm330_spi_init and
+ * asm330_configure_vdd_and_int1_gpios_to_output have been invoked.
+ * Important note:
+ * After calling this function, the user must wait until the device powers-up
+ * and then must also call the asm330_spi_disable_i2c function.
+ * For more information, refer to table 4 in ASM330LHH data sheet Rev 4 from May 2020 [1]
+ * (device turn-on time and application hints, pages 17 and 38).
+ * [1] http://romcs70:7001/RafaelApp/temp/usr3/MasterIC/IC/SGST/SGST-S-A0010523952/SGST-S-A0010523952-1.pdf
+ */
 void asm330_spi_power_up(void)
 {
-    ASM_INT1_OUT &= ~ASM_INT1_PIN;
+   ASM_INT1_OUT &= ~ASM_INT1_PIN;
 
-    SLAVE_RST_OUT |= LSM_Vdd_IO_EN_R;
+   SLAVE_RST_OUT |= LSM_Vdd_IO_EN_R;
 
    __delay_cycles(1);
 
    SLAVE_RST_OUT |= LSM_Vdd_EN_R;
 }
 
-// Disables the i2c interface of the asm330 device according to the application note
-// on page 38 of the ASM330LHH data sheet. (A reference to this document is available
-// in the documentation of the asm330_spi_power_up function above.
+/* Disables the i2c interface of the asm330 device according to the application note
+ * on page 38 of the ASM330LHH data sheet. (A reference to this document is available
+ * in the documentation of the asm330_spi_power_up function above.
+ */
 void asm330_spi_disable_i2c(void)
 {
     // write 0x4 to register 0x13 (CTRL4_C) – sets i2c_disable to 1
