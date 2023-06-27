@@ -71,9 +71,9 @@ void asm330_spi_init(void)
     UCA1CTLW0 |= UCCKPL_1 | UCCKPH_0 | UCMSB | UCSYNC | UCMST | UCMODE_2 | UCSSEL__SMCLK | UCSTEM;
 
     // Bit clock prescaler setting
-    // divided by 2 as MSP430 clock frequency may be set higher than ASM330 maximum SPI clock frequency which is 10Mhz (MSP430 highest frequency is 16Mhz)
-    // This way we insure that the functions would work properly on all common clock rates of the MSP430 cpu from 1 MHz to 16 MHz inclusive
-    UCA1BRW = 0x2;
+    // divided by 3 as MSP430 clock frequency may be set higher than ASM330 maximum SPI clock frequency which is 10Mhz (MSP430 highest frequency is 24Mhz)
+    // This way we insure that the functions would work properly on all common clock rates of the MSP430 cpu from 1 MHz to 24 MHz inclusive
+    UCA1BRW = 0x3;
 
     // Configure CS pin
     SLAVE_CS_OUT |= SLAVE_CS_PIN;
@@ -122,6 +122,8 @@ void asm330_spi_disable_i2c(void)
     // write 0xE1 to register 0x18 (CTRL9_XL) – sets DEVICE_CONF to 1, other
     // fields are set to their default value.
     asm330_spi_write_register(0x18, 0xE1);
+
+    __delay_cycles(30);
 }
 
 // Powers down the asm330 device by turning off the two power lines simultaneously.

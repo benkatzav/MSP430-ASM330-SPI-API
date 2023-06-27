@@ -18,11 +18,14 @@ int main(void)
 
     asm330_configure_vdd_and_int1_gpios_to_output();
 
+    // turn off delay 200ms
+    __delay_cycles(200000);
+
     asm330_spi_init();
 
     asm330_spi_power_up();
 
-    // delay for 35ms (asm330 turn on time - initiate and obtain stable sensitivity)
+    // delay for 35ms (asm330 turn on time - initiate and obtain stable sensitivity) assumes clock freq is 1Mhz
     __delay_cycles(35000);
 
     asm330_spi_disable_i2c();
@@ -30,7 +33,7 @@ int main(void)
     // read from register 0x0F (WHO_AM_I) - receive ID
     asm330_id = asm330_spi_read_register(0x0F);
 
-    __bis_SR_register(LPM0_bits);
+    __bis_SR_register(LPM0_bits);   // cpu off
 
     while(1)
     {
