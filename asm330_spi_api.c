@@ -57,14 +57,6 @@ void asm330_spi_init(void)
 
     UCA1CTLW0 = UCSWRST;    // **Put state machine in reset**
 
-    // Configure SPI ports
-    P2SEL0 &= ~(BIT5 | BIT6 | BIT4); // USCI_A1 SCLK, MOSI, MISO
-    P2SEL1 |= (BIT5 | BIT6 | BIT4);
-
-    // Configure CS pin
-    SLAVE_CS_OUT |= SLAVE_CS_PIN;
-    SLAVE_CS_DIR |= SLAVE_CS_PIN;
-
     /*
      * Configure as SPI master mode.
      * UCCKPL_1 = Clock Polarity inactivity high
@@ -82,6 +74,14 @@ void asm330_spi_init(void)
     // divided by 2 as MSP430 clock frequency may be set higher than ASM330 maximum SPI clock frequency which is 10Mhz (MSP430 highest frequency is 16Mhz)
     // This way we insure that the functions would work properly on all common clock rates of the MSP430 cpu from 1 MHz to 16 MHz inclusive
     UCA1BRW = 0x2;
+
+    // Configure CS pin
+    SLAVE_CS_OUT |= SLAVE_CS_PIN;
+    SLAVE_CS_DIR |= SLAVE_CS_PIN;
+
+    // Configure SPI ports
+    P2SEL0 &= ~(BIT5 | BIT6 | BIT4); // USCI_A1 SCLK, MOSI, MISO
+    P2SEL1 |= (BIT5 | BIT6 | BIT4);
 
     UCA1CTLW0 &= ~UCSWRST;  // **Initialize USCI state machine**
 
