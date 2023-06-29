@@ -22,22 +22,48 @@ int test_DCOFreq(uint16_t dcofsel)
     // turn off delay 200ms
     __delay_cycles(200000);
 
-    CSCTL0_H = CSKEY_H; // Unlock Clock System registers
+    // --------------------------- MSP430 Clock System Configurations ---------------------------
 
-    // Set DCO frequency to 1Mhz
-    CSCTL1 = dcofsel;
+    // Configure one FRAM waitstate as required by the device datasheet for MCLK
+    // operation beyond 8MHz _before_ configuring the clock system.
+    FRCTL0 = FRCTLPW | NWAITS_1;
 
-    // Delay by ~10us to let DCO settle
+    // Clock System Setup
+    CSCTL0_H = CSKEY_H;                     // Unlock CS registers
+
+    CSCTL1 = DCOFSEL_0;                     // Set DCO to 1MHz
+
+    // Set SMCLK = MCLK = DCO, ACLK = VLOCLK
+    CSCTL2 = SELA__VLOCLK | SELS__DCOCLK | SELM__DCOCLK;
+
+    // Per Device Errata set divider to 4 before changing frequency to
+    // prevent out of spec operation from overshoot transient
+    CSCTL3 = DIVA__4 | DIVS__4 | DIVM__4;   // Set all corresponding clk sources to divide by 4 for errata
+
+    CSCTL1 = dcofsel | DCORSEL;           // Set DCO to 16MHz
+
+    // Delay by ~10us to let DCO settle. 60 cycles = 20 cycles buffer + (10us / (1/4MHz))
     __delay_cycles(60);
 
-    CSCTL0_H = 0; // Unlock Clock System registers
+    CSCTL3 = DIVA__1 | DIVS__1 | DIVM__1;   // Set all dividers to 1 for 16MHz operation
+
+    CSCTL0_H = 0;                           // Lock CS registers                      // Lock CS registers
+
+    // ----------------------------------------------------------------------------------------------
 
     asm330_spi_init();
 
     asm330_spi_power_up();
 
-    // delay for 35ms (asm330 turn on time - initiate and obtain stable sensitivity) assumes clock freq is 1Mhz
-    __delay_cycles(35000);
+    // delay for 35ms (asm330 turn on time - initiate and obtain stable sensitivity)
+    if(dcofsel == DCOFSEL_0)
+        __delay_cycles(35000);
+    else if(dcofsel == DCOFSEL_3)
+        __delay_cycles(229000);
+    else if(dcofsel == DCOFSEL_4)
+        __delay_cycles(458000);
+    else
+        __delay_cycles(686000);
 
     asm330_spi_disable_i2c();
 
