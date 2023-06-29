@@ -16,7 +16,8 @@
 #define ASM_INT1_DIR   P6DIR
 #define ASM_INT1_PIN   BIT5
 
-#define DUMMY   0xFF
+#define FREQ_10MHZ  10000000
+#define DUMMY       0xFF
 
 uint8_t RXData = 0x0;
 
@@ -31,7 +32,8 @@ void asm330_configure_vdd_and_int1_gpios_to_output(void)
     LSM_VOLTAGES_PORT |= (LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
 }
 
-/* Configures the relevant SPI pins connected to the asm330 device and initializes
+/* Selects DCO as the clock source for SMCLK and frequency divider
+ * Configures the relevant SPI pins connected to the asm330 device and initializes
  * eUSCI A1 registers for operation with the asm330 device.
  * The MSP430 pins that will be configured are:
  * P2.3 (MSP_IMU_SPI_STE)
@@ -39,7 +41,7 @@ void asm330_configure_vdd_and_int1_gpios_to_output(void)
  * P2.5 (MSP_IMU_SPI_SIMO)
  * P2.6 (MSP_IMU_SPI_SOMI)
  */
-void asm330_spi_init(void)
+void asm330_spi_init(uint32_t frequency)
 {
     CSCTL0_H = CSKEY_H; // Unlock Clock System registers
 
@@ -52,8 +54,11 @@ void asm330_spi_init(void)
     // Reset DIVS bits of CTL3 (bits 4-6)
     CSCTL3 &= ~(DIVS);
 
-    // Select no frequency divider (writes 0x0 to DIVS bits of CTL3 - divides the frequency of the SMCLK clock source by 1)
-    CSCTL3 |= DIVS_1;
+    // Select frequency divider
+    if(frequency > FREQ_10MHZ)
+    {
+        CSCTL3 |= DIVS_1;
+    }
 
     CSCTL0_H = 0;   // Lock Clock System registers
 
@@ -73,9 +78,8 @@ void asm330_spi_init(void)
     UCA1CTLW0 |= UCCKPL_1 | UCCKPH_0 | UCMSB | UCSYNC | UCMST | UCMODE_2 | UCSSEL__SMCLK | UCSTEM;
 
     // Bit clock prescaler setting
-    // divided by 2 as MSP430 clock frequency may be set higher than ASM330 maximum SPI clock frequency which is 10Mhz
-    // This way we insure that the functions would work properly on all common clock rates of the MSP430 cpu from 1 MHz to 16 MHz inclusive
-    UCA1BRW = 0x2;
+    // divide is unnecessary here as we already configure the SMCLK divider above as required
+    UCA1BRW = 0x1;
 
     // Configure CS pin
     SLAVE_CS_OUT |= SLAVE_CS_PIN;

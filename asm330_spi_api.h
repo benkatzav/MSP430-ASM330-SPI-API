@@ -14,6 +14,7 @@
 //   P6.5 (MSP_INT1_A_G)
 void asm330_configure_vdd_and_int1_gpios_to_output(void);
 
+// Selects DCO as the clock source for SMCLK and frequency divider
 // Configures the relevant SPI pins connected to the asm330 device and initializes
 // eUSCI A1 registers for operation with the asm330 device.
 // The MSP430 pins that will be configured are:
@@ -21,7 +22,7 @@ void asm330_configure_vdd_and_int1_gpios_to_output(void);
 //   P2.4 (MSP_IMU_SPI_CLK)
 //   P2.5 (MSP_IMU_SPI_SIMO)
 //   P2.6 (MSP_IMU_SPI_SOMI)
-void asm330_spi_init(void);
+void asm330_spi_init(uint32_t frequency);
 
 // Powers up the asm330 device using the following sequence:
 // 1. Set ASM INT1 pin to 0 (MSP430 P6-5).
