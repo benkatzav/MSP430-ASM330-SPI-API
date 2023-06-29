@@ -4,6 +4,8 @@
 #include "unit_tests.h"
 #include "asm330_spi_api.h"
 
+#define MCLK_FREQ 16000000
+
 uint8_t asm330_id = 0x0;
 
 int test_DCOFreq(uint16_t dcofsel)
@@ -51,7 +53,7 @@ int test_DCOFreq(uint16_t dcofsel)
 
     // ----------------------------------------------------------------------------------------------
 
-    asm330_spi_init();
+    asm330_spi_init(MCLK_FREQ);
 
     asm330_spi_power_up();
 
