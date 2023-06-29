@@ -18,6 +18,8 @@
 
 #define DUMMY   0xFF
 
+uint8_t RXData = 0x0;
+
 /* Configures the following MSP430 GPIO pins to outputs:
  *  P8.0 (LSM_Vdd_IO_EN_R)
  *  P8.1 (LSM_Vdd_EN_R)
@@ -51,7 +53,7 @@ void asm330_spi_init(void)
     CSCTL3 &= ~(DIVS);
 
     // Select no frequency divider (writes 0x0 to DIVS bits of CTL3 - divides the frequency of the SMCLK clock source by 1)
-    CSCTL3 |= DIVS_0;
+    CSCTL3 |= DIVS_1;
 
     CSCTL0_H = 0;   // Lock Clock System registers
 
@@ -71,9 +73,9 @@ void asm330_spi_init(void)
     UCA1CTLW0 |= UCCKPL_1 | UCCKPH_0 | UCMSB | UCSYNC | UCMST | UCMODE_2 | UCSSEL__SMCLK | UCSTEM;
 
     // Bit clock prescaler setting
-    // divided by 3 as MSP430 clock frequency may be set higher than ASM330 maximum SPI clock frequency which is 10Mhz (MSP430 highest frequency is 24Mhz)
-    // This way we insure that the functions would work properly on all common clock rates of the MSP430 cpu from 1 MHz to 24 MHz inclusive
-    UCA1BRW = 0x3;
+    // divided by 2 as MSP430 clock frequency may be set higher than ASM330 maximum SPI clock frequency which is 10Mhz
+    // This way we insure that the functions would work properly on all common clock rates of the MSP430 cpu from 1 MHz to 16 MHz inclusive
+    UCA1BRW = 0x2;
 
     // Configure CS pin
     SLAVE_CS_OUT |= SLAVE_CS_PIN;
@@ -142,11 +144,16 @@ void asm330_spi_write_register(uint8_t reg_address, uint8_t data)
     while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
     UCA1TXBUF = reg_address;
 
+    // Dummy read to initiate the receive
+    while (!(UCA1IFG & UCRXIFG));              // Wait for RX complete
+    RXData = UCA1RXBUF;
+
     while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
     UCA1TXBUF = data;
 
-    // wait until all bits are transmitted.
-    while (!(UCA1IFG & UCRXIFG));
+    // Dummy read to initiate the receive
+    while (!(UCA1IFG & UCRXIFG));              // Wait for RX complete
+    RXData = UCA1RXBUF;
 
     // wait an additional cpu cycle to satisfy ASM330 CS hold time requirement (20 ns).
     __delay_cycles(1);
@@ -158,17 +165,18 @@ void asm330_spi_write_register(uint8_t reg_address, uint8_t data)
 // Reads data from a register of the ASM330 device through the SPI interface.
 uint8_t asm330_spi_read_register(uint8_t reg_address)
 {
-    uint8_t RXData = 0x0;
-
     // CS <-- 0
     SLAVE_CS_OUT &= ~(SLAVE_CS_PIN);
+
+    // Dummy read to reset UCRXIFG flag and insure proper data receive
+    RXData = UCA1RXBUF;
 
     // Send register address to read from
     while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
     UCA1TXBUF = (reg_address | 0x80);
 
     // Dummy read to initiate the receive
-    while (!(UCA1IFG & UCRXIFG));              // USCI_A1 RX buffer ready?
+    while (!(UCA1IFG & UCRXIFG));              // Wait for RX complete
     RXData = UCA1RXBUF;
 
     // Dummy transmit byte (to generate clock pulses for the slave)
@@ -176,7 +184,7 @@ uint8_t asm330_spi_read_register(uint8_t reg_address)
     UCA1TXBUF = DUMMY;
 
     // Read received data
-    while (!(UCA1IFG & UCRXIFG));              // USCI_A1 RX buffer ready?
+    while (!(UCA1IFG & UCRXIFG));              // Wait for RX complete
     RXData = UCA1RXBUF;
 
     // wait an additional cpu cycle to satisfy ASM330 CS hold time requirement (20 ns).
