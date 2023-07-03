@@ -54,12 +54,6 @@ void asm330_spi_init(uint32_t frequency)
     // Reset DIVS bits of CTL3 (bits 4-6)
     CSCTL3 &= ~(DIVS);
 
-    // Select frequency divider
-    if(frequency > FREQ_10MHZ)
-    {
-        CSCTL3 |= DIVS_1;
-    }
-
     CSCTL0_H = 0;   // Lock Clock System registers
 
     UCA1CTLW0 = UCSWRST;    // **Put state machine in reset**
@@ -77,9 +71,16 @@ void asm330_spi_init(uint32_t frequency)
      */
     UCA1CTLW0 |= UCCKPL_1 | UCCKPH_0 | UCMSB | UCSYNC | UCMST | UCMODE_2 | UCSSEL__SMCLK | UCSTEM;
 
-    // Bit clock prescaler setting
-    // divide is unnecessary here as we already configure the SMCLK divider above as required
-    UCA1BRW = 0x1;
+    // Bit clock prescaler setting - select frequency divider
+    // divide by 2 if frequency above 10Mhz
+    if(frequency > FREQ_10MHZ)
+    {
+        UCA1BRW = 0x2;
+    }
+    else
+    {
+        UCA1BRW = 0x1;
+    }
 
     // Configure CS pin
     SLAVE_CS_OUT |= SLAVE_CS_PIN;
