@@ -78,11 +78,5 @@ int test_DCOFreq(uint16_t dcofsel)
     // read from register 0x0F (WHO_AM_I) - receive ID
     asm330_id = asm330_spi_read_register(0x0F);
 
-    __bis_SR_register(LPM0_bits);   // cpu off
-
-    while(1)
-    {
-        __no_operation();
-    }
-//  return 0;
+  return 0;
 }
