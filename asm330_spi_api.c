@@ -36,26 +36,12 @@ void asm330_configure_SMCLK(void)
     CSCTL0_H = 0;   // Lock Clock System registers
 }
 
-/* Configures the following MSP430 GPIO pins to outputs:
- *  P8.0 (LSM_Vdd_IO_EN_R)
- *  P8.1 (LSM_Vdd_EN_R)
- *  P6.5 (MSP_INT1_A_G)
- */
 void asm330_configure_vdd_and_int1_gpios_to_output(void)
 {
     ASM_INT1_DIR |= ASM_INT1_PIN;
     LSM_VOLTAGES_PORT |= (LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
 }
 
-/* Selects DCO as the clock source for SMCLK and frequency divider
- * Configures the relevant SPI pins connected to the asm330 device and initializes
- * eUSCI A1 registers for operation with the asm330 device.
- * The MSP430 pins that will be configured are:
- * P2.3 (MSP_IMU_SPI_STE)
- * P2.4 (MSP_IMU_SPI_CLK)
- * P2.5 (MSP_IMU_SPI_SIMO)
- * P2.6 (MSP_IMU_SPI_SOMI)
- */
 void asm330_spi_init(uint32_t frequency)
 {
     UCA1CTLW0 = UCSWRST;    // **Put state machine in reset**
@@ -98,18 +84,6 @@ void asm330_spi_init(uint32_t frequency)
     __delay_cycles(100);
 }
 
-/* Powers up the asm330 device using the following sequence:
- * 1. Set ASM INT1 pin to 0 (MSP430 P6-5).
- * 2. Turn on the following two power lines simultaneously: VDD, VDD_IO.
- * This function shall be called only after both asm330_spi_init and
- * asm330_configure_vdd_and_int1_gpios_to_output have been invoked.
- * Important note:
- * After calling this function, the user must wait until the device powers-up
- * and then must also call the asm330_spi_disable_i2c function.
- * For more information, refer to table 4 in ASM330LHH data sheet Rev 4 from May 2020 [1]
- * (device turn-on time and application hints, pages 17 and 38).
- * [1] http://romcs70:7001/RafaelApp/temp/usr3/MasterIC/IC/SGST/SGST-S-A0010523952/SGST-S-A0010523952-1.pdf
- */
 void asm330_spi_power_up(void)
 {
    // Reset ASM INT1 pin
@@ -119,10 +93,6 @@ void asm330_spi_power_up(void)
    LSM_VOLTAGES_OUT |= (LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
 }
 
-/* Disables the i2c interface of the asm330 device according to the application note
- * on page 38 of the ASM330LHH data sheet. (A reference to this document is available
- * in the documentation of the asm330_spi_power_up function above.
- */
 void asm330_spi_disable_i2c(void)
 {
     // write 0x4 to register 0x13 (CTRL4_C) – sets i2c_disable to 1
@@ -135,14 +105,12 @@ void asm330_spi_disable_i2c(void)
     __delay_cycles(30);
 }
 
-// Powers down the asm330 device by turning off the two power lines simultaneously.
 void asm330_spi_power_down(void)
 {
     // Set VDD and VDD_IO pins to 0
     LSM_VOLTAGES_OUT &= ~(LSM_Vdd_IO_EN_R | LSM_Vdd_EN_R);
 }
 
-// Writes data to a register of the ASM330 device through the SPI interface.
 void asm330_spi_write_register(uint8_t reg_address, uint8_t data)
 {
     uint8_t RXData = 0x0;
@@ -171,7 +139,6 @@ void asm330_spi_write_register(uint8_t reg_address, uint8_t data)
     SLAVE_CS_OUT |= SLAVE_CS_PIN;
 }
 
-// Reads data from a register of the ASM330 device through the SPI interface.
 uint8_t asm330_spi_read_register(uint8_t reg_address)
 {
     uint8_t RXData = 0x0;
