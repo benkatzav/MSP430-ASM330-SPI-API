@@ -116,14 +116,19 @@ void asm330_spi_write_register(uint8_t reg_address, uint8_t data)
     // CS <-- 0
     SLAVE_CS_OUT &= ~(SLAVE_CS_PIN);
 
-    while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
+    // USCI_A1 TX buffer ready?
+    while (!(UCA1IFG & UCTXIFG))
+        ;
     UCA1TXBUF = reg_address;
 
-    while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
+    // USCI_A1 TX buffer ready?
+    while (!(UCA1IFG & UCTXIFG))
+        ;
     UCA1TXBUF = data;
 
     // wait for the transmit to complete
-    while(UCA1STATW & UCBUSY);
+    while(UCA1STATW & UCBUSY)
+        ;
 
     // wait an additional cpu cycle to satisfy ASM330 CS hold time requirement (20 ns).
     __delay_cycles(1);
@@ -143,19 +148,27 @@ uint8_t asm330_spi_read_register(uint8_t reg_address)
     RXData = UCA1RXBUF;
 
     // Send register address to read from
-    while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
+    // USCI_A1 TX buffer ready?
+    while (!(UCA1IFG & UCTXIFG))
+        ;
     UCA1TXBUF = (reg_address | 0x80);
 
     // Dummy read to initiate the receive
-    while (!(UCA1IFG & UCRXIFG));              // Wait for RX complete
+    // Wait for RX complete
+    while (!(UCA1IFG & UCRXIFG))
+        ;
     RXData = UCA1RXBUF;
 
     // Dummy transmit byte (to generate clock pulses for the slave)
-    while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
+    // USCI_A1 TX buffer ready?
+    while (!(UCA1IFG & UCTXIFG))
+        ;
     UCA1TXBUF = DUMMY;
 
     // Read received data
-    while (!(UCA1IFG & UCRXIFG));              // Wait for RX complete
+    // Wait for RX complete
+    while (!(UCA1IFG & UCRXIFG))
+        ;
     RXData = UCA1RXBUF;
 
     // wait an additional cpu cycle to satisfy ASM330 CS hold time requirement (20 ns).
