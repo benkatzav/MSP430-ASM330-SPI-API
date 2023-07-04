@@ -6,11 +6,14 @@
 
 #define MCLK_FREQ 16000000
 
-uint8_t asm330_id = 0x0;
-
 int test_DCOFreq(uint16_t dcofsel)
 {
     WDTCTL = WDTPW | WDTHOLD;   // stop watchdog timer
+
+    // Variables declared as volatile to bypass debugger optimization
+    // Now variables value will show up under Expressions window
+    volatile uint8_t asm330_id = 0x0;
+
 
     // Disable the GPIO power-on default high-impedance mode to activate
     // previously configured port settings
@@ -52,6 +55,9 @@ int test_DCOFreq(uint16_t dcofsel)
     CSCTL0_H = 0;                           // Lock CS registers                      // Lock CS registers
 
     // ----------------------------------------------------------------------------------------------
+
+
+    asm330_configure_SMCLK();
 
     asm330_spi_init(MCLK_FREQ);
 
