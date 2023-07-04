@@ -144,20 +144,11 @@ uint8_t asm330_spi_read_register(uint8_t reg_address)
     // CS <-- 0
     SLAVE_CS_OUT &= ~(SLAVE_CS_PIN);
 
-    // Dummy read to reset UCRXIFG flag and insure proper data receive
-    RXData = UCA1RXBUF;
-
     // Send register address to read from
     // USCI_A1 TX buffer ready?
     while (!(UCA1IFG & UCTXIFG))
         ;
     UCA1TXBUF = (reg_address | 0x80);
-
-    // Dummy read to initiate the receive
-    // Wait for RX complete
-    while (!(UCA1IFG & UCRXIFG))
-        ;
-    RXData = UCA1RXBUF;
 
     // Dummy transmit byte (to generate clock pulses for the slave)
     // USCI_A1 TX buffer ready?
@@ -165,10 +156,11 @@ uint8_t asm330_spi_read_register(uint8_t reg_address)
         ;
     UCA1TXBUF = DUMMY;
 
-    // Read received data
-    // Wait for RX complete
-    while (!(UCA1IFG & UCRXIFG))
+    // wait for the transmit & receive to complete
+    while(UCA1STATW & UCBUSY)
         ;
+
+    // Read received data
     RXData = UCA1RXBUF;
 
     // wait an additional cpu cycle to satisfy ASM330 CS hold time requirement (20 ns).
