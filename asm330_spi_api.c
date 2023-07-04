@@ -113,24 +113,17 @@ void asm330_spi_power_down(void)
 
 void asm330_spi_write_register(uint8_t reg_address, uint8_t data)
 {
-    uint8_t RXData = 0x0;
-
     // CS <-- 0
     SLAVE_CS_OUT &= ~(SLAVE_CS_PIN);
 
     while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
     UCA1TXBUF = reg_address;
 
-    // Dummy read to initiate the receive
-    while (!(UCA1IFG & UCRXIFG));              // Wait for RX complete
-    RXData = UCA1RXBUF;
-
     while (!(UCA1IFG & UCTXIFG));              // USCI_A1 TX buffer ready?
     UCA1TXBUF = data;
 
-    // Dummy read to initiate the receive
-    while (!(UCA1IFG & UCRXIFG));              // Wait for RX complete
-    RXData = UCA1RXBUF;
+    // wait for the transmit to complete
+    while(UCA1STATW & UCBUSY);
 
     // wait an additional cpu cycle to satisfy ASM330 CS hold time requirement (20 ns).
     __delay_cycles(1);
