@@ -8,6 +8,9 @@
 #ifndef ASM330_SPI_API_H_
 #define ASM330_SPI_API_H_
 
+// Selects DCO as the clock source for SMCLK without frequency divider
+void asm330_configure_SMCLK(void);
+
 // Configures the following MSP430 GPIO pins to outputs:
 //   P8.0 (LSM_Vdd_IO_EN_R)
 //   P8.1 (LSM_Vdd_EN_R)

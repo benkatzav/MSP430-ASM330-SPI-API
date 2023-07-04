@@ -19,6 +19,23 @@
 #define FREQ_10MHZ  10000000
 #define DUMMY       0xFF
 
+void asm330_configure_SMCLK(void)
+{
+    CSCTL0_H = CSKEY_H; // Unlock Clock System registers
+
+    // Reset SELS bits of CTL2 (bits 4-6)
+    CSCTL2 &= ~(SELS);
+
+    // Select DCO as the clock source for SMCLK (writes 0x3 to SELS bits of CTL2)
+    CSCTL2 |= SELS_3;
+
+    // Reset DIVS bits of CTL3 (bits 4-6)
+    // select no frequency divider for SMCLK
+    CSCTL3 &= ~(DIVS);
+
+    CSCTL0_H = 0;   // Lock Clock System registers
+}
+
 /* Configures the following MSP430 GPIO pins to outputs:
  *  P8.0 (LSM_Vdd_IO_EN_R)
  *  P8.1 (LSM_Vdd_EN_R)
@@ -41,19 +58,6 @@ void asm330_configure_vdd_and_int1_gpios_to_output(void)
  */
 void asm330_spi_init(uint32_t frequency)
 {
-    CSCTL0_H = CSKEY_H; // Unlock Clock System registers
-
-    // Reset SELS bits of CTL2 (bits 4-6)
-    CSCTL2 &= ~(SELS);
-
-    // Select DCO as the clock source for SMCLK (writes 0x3 to SELS bits of CTL2)
-    CSCTL2 |= SELS_3;
-
-    // Reset DIVS bits of CTL3 (bits 4-6)
-    CSCTL3 &= ~(DIVS);
-
-    CSCTL0_H = 0;   // Lock Clock System registers
-
     UCA1CTLW0 = UCSWRST;    // **Put state machine in reset**
 
     /*
