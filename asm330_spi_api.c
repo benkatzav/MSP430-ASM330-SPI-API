@@ -1,5 +1,4 @@
 #include <msp430.h>
-#include <stdint.h>
 
 #include "asm330_spi_api.h"
 

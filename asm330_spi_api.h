@@ -8,6 +8,8 @@
 #ifndef ASM330_SPI_API_H_
 #define ASM330_SPI_API_H_
 
+#include <stdint.h>
+
 // Selects DCO as the clock source for SMCLK without frequency divider
 void asm330_configure_SMCLK(void);
 
