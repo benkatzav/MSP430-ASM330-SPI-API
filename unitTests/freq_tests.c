@@ -4,13 +4,15 @@
 #include "unit_tests.h"
 #include "asm330_spi_api.h"
 
+#define ASM330_ID   0x6B
+
 int test_DCOFreq(uint16_t dcofsel, uint32_t MCLK_freq)
 {
     WDTCTL = WDTPW | WDTHOLD;   // stop watchdog timer
 
     // Variables declared as volatile to bypass debugger optimization
     // Now variables value will show up under Expressions window
-    volatile uint8_t asm330_id = 0x0;
+    volatile uint8_t data = 0x0;
 
 
     // Disable the GPIO power-on default high-impedance mode to activate
@@ -73,8 +75,13 @@ int test_DCOFreq(uint16_t dcofsel, uint32_t MCLK_freq)
 
     asm330_spi_disable_i2c();
 
-    // read from register 0x0F (WHO_AM_I) - receive ID
-    asm330_id = asm330_spi_read_register(0x0F);
+    // read data from register 0x0F (WHO_AM_I) - receive ID
+    data = asm330_spi_read_register(0x0F);
 
-  return 0;
+    if (data != ASM330_ID)
+    {
+        return TEST_FAILURE;
+    }
+
+  return TEST_SUCCESS;
 }
